@@ -13,6 +13,14 @@ use md5::md5_hex;
 const LASTFM_ROOT: &str = "https://ws.audioscrobbler.com/2.0/";
 const LB_ROOT: &str = "https://api.listenbrainz.org";
 
+/// The service's address, or a compatible server of your own (Libre.fm, a self-hosted ListenBrainz).
+fn root(name: &str, default: &str) -> String {
+    std::env::var(name)
+        .ok()
+        .filter(|v| v.starts_with("http"))
+        .unwrap_or_else(|| default.to_owned())
+}
+
 /// The song as the services want it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Track {
@@ -86,11 +94,8 @@ impl LastFm {
             .iter()
             .map(|(k, v)| ("data-urlencode", format!("{k}={v}")))
             .collect();
-        let args: &[&str] = if post {
-            &["-X", "POST", LASTFM_ROOT]
-        } else {
-            &["-G", LASTFM_ROOT]
-        };
+        let url = root("MUSICKIT_LASTFM_URL", LASTFM_ROOT);
+        let args: &[&str] = if post { &["-X", "POST", &url] } else { &["-G", &url] };
         curl(args, &fields).ok_or_else(|| "Last.fm did not answer".to_owned())
     }
 
@@ -152,8 +157,14 @@ pub fn lb_check(token: &str) -> Result<String, String> {
     if token.is_empty() || token.len() > 256 || token.chars().any(char::is_whitespace) {
         return Err("that is not a token".into());
     }
-    let v =
-        curl(&[&format!("{LB_ROOT}/1/validate-token")], &[lb_header(token)]).ok_or("ListenBrainz did not answer")?;
+    let v = curl(
+        &[&format!(
+            "{}/1/validate-token",
+            root("MUSICKIT_LISTENBRAINZ_URL", LB_ROOT)
+        )],
+        &[lb_header(token)],
+    )
+    .ok_or("ListenBrainz did not answer")?;
     if v["valid"] != true {
         return Err("ListenBrainz does not know that token".into());
     }
@@ -170,7 +181,7 @@ pub fn lb_submit(token: &str, t: &Track, started_unix: Option<i64>) {
         Some(at) => json!({ "listen_type": "single", "payload": [{ "listened_at": at, "track_metadata": meta }] }),
         None => json!({ "listen_type": "playing_now", "payload": [{ "track_metadata": meta }] }),
     };
-    let url = format!("{LB_ROOT}/1/submit-listens");
+    let url = format!("{}/1/submit-listens", root("MUSICKIT_LISTENBRAINZ_URL", LB_ROOT));
     let config = [
         lb_header(token),
         ("header", "Content-Type: application/json".to_owned()),

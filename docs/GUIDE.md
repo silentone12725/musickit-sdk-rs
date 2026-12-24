@@ -3,22 +3,22 @@
 You draw the screens. The engine signs in, finds the music, keeps the queue, plays, and talks to the desktop.
 
 ```mermaid
-flowchart LR
-    subgraph yours["Your frontend (web, webview, anything that speaks HTTPS)"]
-        screens[Screens]
-        audio["audio element (optional)"]
+flowchart TB
+    ui["<b>Your frontend</b><br/>web page or webview"]
+    subgraph engine["musickit engine on 127.0.0.1"]
+        direction LR
+        api["Sign-in, pages, queue"]
+        player["ALAC and AAC player"]
+        desktop["Media keys, notifications,<br/>scrobbling"]
     end
-    subgraph engine["musickit engine, 127.0.0.1"]
-        auth[Sign-in] --- pages[Pages] --- queue[Queue] --- player["ALAC / AAC player"]
-        desktop[Media keys, notifications, scrobbling]
-    end
-    screens -- "requests" --> engine
-    engine -- "events (SSE)" --> screens
-    audio -- "AAC stream" --- queue
-    player --> speakers((Sound card))
-    desktop <--> os((Desktop))
-    engine <--> apple((Apple Music))
+    ui -->|"requests"| api
+    api -->|"events"| ui
+    api --> player
+    api --> desktop
+    api <--> apple(("Apple Music"))
+    player --> speakers(("Sound card"))
 ```
+
 
 A working frontend of this shape is in [`examples/web-ui`](../examples/web-ui/index.html), one file with no build step.
 

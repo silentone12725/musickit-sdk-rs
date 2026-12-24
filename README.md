@@ -78,6 +78,7 @@ server.stop();
 | `MUSICKIT_UI_DIR` | Serve this folder at `/ui/` |
 | `MUSICKIT_APP_NAME` | The name shown in media controls and notifications |
 | `MUSICKIT_LASTFM_KEY`, `MUSICKIT_LASTFM_SECRET` | Your Last.fm application, for scrobbling |
+| `MUSICKIT_LASTFM_URL`, `MUSICKIT_LISTENBRAINZ_URL` | A compatible server instead (Libre.fm, self-hosted) |
 | `MUSICKIT_ALLOW_LOCAL_ORIGINS=1` | Let a UI on another loopback port (a dev server) call the API |
 | `MUSICKIT_API_TOKEN` | Require this token on requests |
 | `MUSICKIT_AUTOEQ_WARM=0` | Do not download headphone presets in the background |
