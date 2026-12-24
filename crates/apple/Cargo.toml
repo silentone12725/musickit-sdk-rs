@@ -1,0 +1,25 @@
+[package]
+name = "musickit-apple"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+musickit-ampapi = { path = "../ampapi" }
+musickit-core = { path = "../core" }
+musickit-hls = { path = "../hls" }
+musickit-http = { path = "../http" }
+anyhow = "1.0.105"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.10"
+
+[dev-dependencies]
+flate2 = "1.1.9"
+tempfile = "3"

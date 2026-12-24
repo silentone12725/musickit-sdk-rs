@@ -1,0 +1,8 @@
+/target/
+/drm/*.o
+/drm/*.so
+!/drm/libhybris-core.so
+!/drm/hybris-linker/q.so
+/drm/rootfs/
+/drm/files/
+*.log

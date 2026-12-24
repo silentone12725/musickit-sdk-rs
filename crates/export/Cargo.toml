@@ -1,0 +1,33 @@
+[package]
+name = "musickit-export"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+musickit-alac = { path = "../alac" }
+musickit-ampapi = { path = "../ampapi" }
+musickit-core = { path = "../core" }
+musickit-http = { path = "../http" }
+musickit-lyrics = { path = "../lyrics" }
+musickit-playback = { path = "../playback" }
+anyhow = "1.0.105"
+flacenc = { version = "0.5.1", default-features = false }
+getrandom = { version = "0.4", features = ["sys_rng"] }
+regex = "1"
+rustix = { version = "1", features = ["fs", "process"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0.157"
+tempfile = "3"
+time = { version = "0.3", features = ["serde-well-known"] }
+
+[dev-dependencies]
+musickit-alac = { path = "../alac", features = ["fixtures"] }
+musickit-diskcache = { path = "../diskcache" }
+base64 = "0.22"

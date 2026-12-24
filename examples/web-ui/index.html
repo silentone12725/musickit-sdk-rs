@@ -1,0 +1,78 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>musickit-sdk-rs example</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; color-scheme: light dark }
+  input { width: 100%; padding: .5rem; font: inherit; box-sizing: border-box }
+  ul { list-style: none; padding: 0 }
+  li button { all: unset; cursor: pointer; display: block; width: 100%; padding: .4rem 0; border-bottom: 1px solid #8884 }
+  li button:focus-visible { outline: 2px solid #fc3c44 }
+  small { opacity: .7 }
+  audio { width: 100%; position: sticky; bottom: 0 }
+</style>
+<h1>Search</h1>
+<form id="f"><input id="q" placeholder="Songs, albums, artists" autofocus></form>
+<p id="msg"></p>
+<div id="out"></div>
+<audio id="player" controls></audio>
+<script>
+const $ = (id) => document.getElementById(id);
+
+async function api(path, options) {
+  const r = await fetch("/api/v1/" + path, options);
+  const body = await r.text();
+  if (!r.ok) throw new Error(`${r.status}: ${body}`);
+  return body ? JSON.parse(body) : null;
+}
+
+async function open(item) {
+  const id = encodeURIComponent(item.id);
+  if (item.kind.endsWith("songs")) return play(item);
+  const kind = item.kind.replace("library-", "").replace(/s$/, "");
+  if (!["album", "artist", "playlist"].includes(kind)) return;
+  render(await api(`pages/${kind}/${id}`));
+}
+
+async function play(item) {
+  // Playback needs a signed-in listener: POST /api/v1/drm/authenticate first (see docs/API.md).
+  const session = await api("playback", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ assetId: item.id }),
+  });
+  $("player").src = `/api/v1/playback/${session.sessionId}/audio`;
+  $("player").play();
+  $("msg").textContent = "Playing " + item.name;
+}
+
+function render(page) {
+  $("msg").textContent = "";
+  $("out").replaceChildren(...page.sections.map((section) => {
+    const box = document.createElement("section");
+    const h = document.createElement("h2");
+    h.textContent = section.title ?? page.title;
+    const list = document.createElement("ul");
+    for (const item of section.items) {
+      const button = document.createElement("button");
+      const small = document.createElement("small");
+      small.textContent = [item.kind, item.subtitle].filter(Boolean).join(" · ");
+      button.append(item.name + " ", small);
+      button.onclick = () => open(item).catch(show);
+      const li = document.createElement("li");
+      li.append(button);
+      list.append(li);
+    }
+    box.append(h, list);
+    return box;
+  }));
+}
+
+const show = (err) => ($("msg").textContent = err.message);
+
+$("f").onsubmit = (event) => {
+  event.preventDefault();
+  const term = $("q").value.trim();
+  if (term) api("pages/search?term=" + encodeURIComponent(term)).then(render, show);
+};
+</script>
