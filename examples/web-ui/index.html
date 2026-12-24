@@ -8,6 +8,7 @@
   header { top: 0; } footer { bottom: 0; flex-wrap: wrap; }
   main { padding: 0 16px; min-height: 70vh; }
   input, button, select { font: inherit; padding: 6px 10px; border: 1px solid #444; border-radius: 6px; background: #222; color: inherit; }
+  input[type=range], input[type=checkbox] { accent-color: #fc3c44; }
   button.primary { background: #fc3c44; border-color: #fc3c44; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
   .card { cursor: pointer; } .card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
@@ -46,7 +47,8 @@ async function api(method, path, body) {
   if (!r.ok) throw new Error(text.trim() || r.status)
   return text ? JSON.parse(text) : null
 }
-const fail = e => { $('now').innerHTML = ''; $('now').append(Object.assign(document.createElement('div'), { className: 'error', textContent: e.message })) }
+const fail = e => { $('now').innerHTML = ''; $('now').append(Object.assign(document.createElement('div'), { className: 'error',
+  textContent: /authenticated|sign in|Music-User-Token/i.test(e.message) ? 'Sign in to play' : e.message })) }
 const art = (a, size = 300) => a ? a.url.replace('{w}', size).replace('{h}', size).replace('{f}', 'jpg') : ''
 
 // ── Pages ────────────────────────────────────────────────────────────────────────────────────────
@@ -97,6 +99,7 @@ async function apply(q, restart) {
   $('shuffle').textContent = 'Shuffle: ' + (q.shuffle ? 'on' : 'off')
   $('repeat').textContent = 'Repeat: ' + q.repeat
   $('now').replaceChildren(el('b', item ? item.name : 'Nothing playing'), el('small', q.error || item?.subtitle || ''))
+  if (q.error) fail(new Error(q.error))
   if (q.output !== 'client') return stopLocal()
   const key = item ? q.index + ':' + q.assetId : null
   if (key === loaded && !restart) return
