@@ -6,3 +6,5 @@
 /drm/rootfs/
 /drm/files/
 *.log
+/drm/native/*.o
+/drm/embedded_blobs/
