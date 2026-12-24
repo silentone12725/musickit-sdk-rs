@@ -8,3 +8,4 @@
 *.log
 /drm/native/*.o
 /drm/embedded_blobs/
+/drm/stubs/out/
