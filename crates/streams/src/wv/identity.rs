@@ -1,6 +1,6 @@
 //! `identity.go`: which device identity the CDM presents. In order of preference: the identity in the identity directory,
 //! one an earlier version left (copied in so it is kept), a freshly generated one only when `MUSICKIT_GENERATE_IDENTITY=1`,
-//! and what happens when there is none.
+//! and the built-in default.
 //!
 //! Generation is opt-in because a self-made identity has no certificate chain and Apple's licence server rejects it
 //! (code -42585); a real device identity is accepted.
@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
 use anyhow::{Result, anyhow};
+use base64_like::decode_standard;
 use getrandom::SysRng;
 use prost::Message;
 use rsa::PrivateKey;
@@ -19,6 +20,7 @@ use rsa::pss::SigningKey;
 use rsa::signature::{RandomizedSigner, SignatureEncoding};
 use sha2::Sha256;
 
+use super::embedded::{DEFAULT_CLIENT_ID_BASE64, DEFAULT_PRIVATE_KEY};
 use super::pb;
 use super::rsa_ops::{RsaCrateKey, pem_block};
 
@@ -181,22 +183,18 @@ fn select(loc: &Locations) -> Identity {
                 eprintln!("adamplay: generated new per-device identity dir={}", dir.display());
                 return id;
             }
-            Err(e) => eprintln!("adamplay: identity generation failed, continuing without one err={e}"),
+            Err(e) => eprintln!("adamplay: identity generation failed, using built-in default err={e}"),
         }
     }
-    missing()
+    load_embedded()
 }
 
-/// No identity was found. The SDK ships none: a fresh one is made in memory so the request is well formed, and Apple
-/// refuses it until the user supplies a real one.
-fn missing() -> Identity {
-    eprintln!(
-        "WARN no Widevine identity: put device_private_key and device_client_id_blob in the identity folder (see README)"
-    );
-    generate_identity().unwrap_or_else(|_| Identity {
-        private_key: String::new(),
-        client_id: Vec::new(),
-    })
+/// `loadEmbedded`: the built-in default identity (fallback only).
+pub fn load_embedded() -> Identity {
+    Identity {
+        private_key: DEFAULT_PRIVATE_KEY.to_owned(),
+        client_id: decode_standard(DEFAULT_CLIENT_ID_BASE64).expect("the embedded client id is valid base64"),
+    }
 }
 
 /// `generateIdentity`: a fresh RSA-2048 key pair and a Widevine L3 `ClientIdentification` blob with OS-derived device
@@ -313,4 +311,31 @@ pub fn write_file_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
     tmp.as_file().sync_all()?;
     tmp.persist(path).map_err(|e| e.error)?;
     Ok(())
+}
+
+/// A tiny standard-base64 decoder, so this module needs no extra crate for one constant.
+mod base64_like {
+    pub fn decode_standard(s: &str) -> Option<Vec<u8>> {
+        let mut out = Vec::with_capacity(s.len() * 3 / 4);
+        let (mut acc, mut bits) = (0u32, 0);
+        for c in s.bytes() {
+            let v = match c {
+                b'A'..=b'Z' => c - b'A',
+                b'a'..=b'z' => c - b'a' + 26,
+                b'0'..=b'9' => c - b'0' + 52,
+                b'+' => 62,
+                b'/' => 63,
+                b'=' => break,
+                _ => return None,
+            } as u32;
+            acc = (acc << 6) | v;
+            bits += 6;
+            if bits >= 8 {
+                bits -= 8;
+                out.push((acc >> bits) as u8);
+                acc &= (1 << bits) - 1;
+            }
+        }
+        Some(out)
+    }
 }

@@ -64,9 +64,9 @@ server.stop();
 - **Lossless (ALAC) and Atmos:** the C client in `drm/` (`make -C drm libdrm_client.so`). Apple's Android libraries are
   not in this repository; `scripts/fetch-fairplay-libs.sh` downloads them, pinned by checksum. Linux x86-64 is what has
   been tried.
-- **AAC and music video:** a Widevine device identity, **which this repository does not include**. Put
-  `device_private_key` and `device_client_id_blob` in `~/.config/musickit-sdk-rs/adamplay/`. Without one, AAC playback
-  fails with a licence error. Apple's server does not accept a self-made identity.
+- **AAC and music video:** a Widevine device identity. One extracted from the Android emulator is built in and used
+  when there is no other. To use your own, put `device_private_key` and `device_client_id_blob` in
+  `~/.config/musickit-sdk-rs/adamplay/`.
 
 ## Settings
 

@@ -1,6 +1,7 @@
 //! `utils/aacstream/cdm`: the Widevine content decryption module, device identity and licence requests.
 
 pub mod cdm;
+pub mod embedded;
 pub mod identity;
 pub mod pb;
 pub mod rsa_ops;

@@ -43,7 +43,7 @@ fn the_configured_identity_is_preferred_to_the_built_in_one() {
     let l = loc(d.path(), false);
     assert!(
         init_constants_in(&l).private_key.len() > 100,
-        "an empty directory gives the empty identity"
+        "an empty directory gives the built-in fallback"
     );
     write_id(d.path(), &test_key().private_key, &[1, 2]);
     let id = init_constants_in(&l);
@@ -140,7 +140,7 @@ fn a_legacy_identity_is_migrated_and_nothing_is_generated_unasked() {
     let copied = read_identity(&l.identity_dir()).expect("copied into the identity dir");
     assert_eq!(copied, id);
 
-    // With nothing anywhere, an empty identity comes back and nothing is written.
+    // With nothing anywhere, the built-in default is used and nothing is written.
     let empty = Locations {
         adamplay_dir: None,
         config_dir: root.path().join("empty").join("adam"),
@@ -303,4 +303,12 @@ fn persisting_reports_each_failing_step() {
             "{f}"
         );
     }
+}
+
+#[test]
+fn the_embedded_default_is_a_valid_identity() {
+    let id = load_embedded();
+    assert!(valid_key(&id.private_key));
+    let cid = pb::ClientIdentification::decode(id.client_id.as_slice()).unwrap();
+    assert!(cid.r#type.is_some());
 }
