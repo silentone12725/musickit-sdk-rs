@@ -168,7 +168,7 @@ fn no_pm() -> Response {
     Response::error(503, "playback unavailable")
 }
 
-fn create(e: &Engine, r: &Request) -> Response {
+pub(crate) fn create(e: &Engine, r: &Request) -> Response {
     let Some(mut req) = decode::<PlaybackRequest>(r, 64 << 10) else {
         return Response::error(400, "invalid request body");
     };
@@ -596,7 +596,7 @@ fn precache(e: &Arc<Engine>, r: &Request) -> Response {
     Response::new(202)
 }
 
-fn delete(e: &Arc<Engine>, r: &Request) -> Response {
+pub(crate) fn delete(e: &Arc<Engine>, r: &Request) -> Response {
     let id = r.param("id");
     // Cancel any active vseg (segmented video) producer for this session.
     super::vseg::stop_session(e, id);

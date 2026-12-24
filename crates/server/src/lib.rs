@@ -6,6 +6,7 @@ pub mod adapters;
 pub mod app;
 pub mod assemble;
 pub mod breaker;
+pub mod desktop;
 pub mod direct;
 pub mod engine;
 pub mod events;
@@ -26,17 +27,21 @@ pub(crate) mod mvbuf;
 pub mod mvplay;
 mod netstream;
 pub mod nosecretlog;
+pub mod nowplaying;
 pub mod peercred;
 #[cfg(test)]
 mod player_route_tests;
 pub mod progressive;
+pub mod queue;
 #[cfg(test)]
 mod route_fake_tests;
 #[cfg(test)]
 mod route_inventory_tests;
 pub mod router;
+pub mod scrobble;
 pub mod serve;
 pub mod servecontent;
+pub mod signin;
 pub mod source;
 pub mod spatial;
 pub mod stream;

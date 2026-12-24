@@ -441,7 +441,7 @@ fn rest_of(mut list: Value, mut page: impl FnMut(&str) -> Option<Value>) -> Valu
     list
 }
 
-fn album(e: &Engine, r: &Request) -> Response {
+pub(crate) fn album(e: &Engine, r: &Request) -> Response {
     let id = tri!(path_id(r));
     let (sf, l) = tri!(storefront(e, r));
     let query = [
@@ -481,7 +481,7 @@ fn artist(e: &Engine, r: &Request) -> Response {
 }
 
 /// A catalog playlist (`pl.…`), a library playlist (`p.…`) or a library album (`l.…`), each with all its tracks.
-fn playlist(e: &Engine, r: &Request) -> Response {
+pub(crate) fn playlist(e: &Engine, r: &Request) -> Response {
     let id = tri!(path_id(r));
     let (sf, l) = tri!(storefront(e, r));
     let library = [

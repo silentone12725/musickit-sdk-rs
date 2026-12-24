@@ -102,6 +102,15 @@ impl Running {
         }
     }
 
+    /// The log is read on a thread of its own, so a line written before the port opened may not be there yet.
+    fn wait_for_log(&self, text: &str) {
+        let until = Instant::now() + Duration::from_secs(30);
+        while !self.log().contains(text) {
+            assert!(Instant::now() < until, "never logged {text:?}: {}", self.log());
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
     fn exit_code(&mut self) -> Option<i32> {
         let until = Instant::now() + Duration::from_secs(30);
         loop {
@@ -194,8 +203,8 @@ fn a_signal_stops_it_cleanly_and_a_broken_config_means_defaults() {
     let port = free_port();
     let mut engine = spawn(command(dir.path(), &port.to_string()));
     engine.wait_for_port(port);
-    assert!(engine.log().contains("using defaults"), "{}", engine.log());
-    assert!(engine.log().contains("DRM features disabled"), "{}", engine.log());
+    engine.wait_for_log("using defaults");
+    engine.wait_for_log("DRM features disabled");
     // The signal handlers are installed by a thread that may still be starting.
     std::thread::sleep(Duration::from_millis(500));
     let pid = engine.child.id().to_string();

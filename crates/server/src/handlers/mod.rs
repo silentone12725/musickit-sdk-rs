@@ -3,6 +3,7 @@
 pub mod account;
 pub mod audio_output;
 pub mod audioanalysis;
+pub mod auth;
 pub mod cache;
 pub mod catalog;
 #[cfg(test)]
@@ -15,6 +16,7 @@ pub mod fonts;
 pub mod identity;
 #[cfg(test)]
 mod identity_tests;
+pub mod integrations;
 pub mod library;
 pub mod local_audio;
 pub mod metadata;
@@ -23,6 +25,7 @@ mod misc_tests;
 pub mod mvprefs;
 pub mod pages;
 pub mod playback;
+pub mod queue;
 pub mod radio;
 #[cfg(test)]
 mod route_tests;
@@ -79,7 +82,33 @@ pub fn go_num(v: f64) -> serde_json::Value {
 /// Routes only the Rust engine has: the Go contract (`verification/routes`) does not list them and the differential harness
 /// never sends them to the Go engine. The direct audio output and the pages for a native client.
 #[cfg(test)]
-pub(crate) const RUST_ONLY_ROUTES: [&str; 28] = [
+pub(crate) const RUST_ONLY_ROUTES: [&str; 54] = [
+    "POST /api/v1/queue/progress",
+    "GET /api/v1/integrations",
+    "PUT /api/v1/integrations",
+    "PUT /api/v1/integrations/listenbrainz",
+    "DELETE /api/v1/integrations/listenbrainz",
+    "POST /api/v1/integrations/lastfm/start",
+    "POST /api/v1/integrations/lastfm/complete",
+    "DELETE /api/v1/integrations/lastfm",
+    "GET /api/v1/auth",
+    "POST /api/v1/auth/sign-in",
+    "POST /api/v1/auth/code",
+    "POST /api/v1/auth/resend",
+    "POST /api/v1/auth/text-message",
+    "POST /api/v1/auth/choice",
+    "POST /api/v1/auth/cancel",
+    "POST /api/v1/auth/sign-out",
+    "GET /api/v1/queue",
+    "POST /api/v1/queue",
+    "DELETE /api/v1/queue",
+    "POST /api/v1/queue/add",
+    "POST /api/v1/queue/next",
+    "POST /api/v1/queue/previous",
+    "POST /api/v1/queue/jump",
+    "POST /api/v1/queue/move",
+    "DELETE /api/v1/queue/items/{index}",
+    "PUT /api/v1/queue/mode",
     "GET /api/v1/pages/album/{id}",
     "GET /api/v1/pages/artist/{id}",
     "GET /api/v1/pages/playlist/{id}",
@@ -166,6 +195,9 @@ pub fn register_all(
     local_audio::register(e, mux);
     pages::register(e, mux);
     account::register(e, mux);
+    let queue = queue::register(e, mux);
+    integrations::register(e, mux, queue);
+    auth::register(e, mux);
     eq::register(e, mux);
     debug::register(mux);
 }

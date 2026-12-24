@@ -54,7 +54,7 @@ fn decode<T: for<'de> Deserialize<'de>>(r: &Request) -> Result<T, Response> {
     crate::jsonin::from_slice(&r.body).map_err(|e| Response::error(400, &format!("invalid JSON: {e}")))
 }
 
-fn load(e: &Arc<Engine>, r: &Request) -> Response {
+pub(crate) fn load(e: &Arc<Engine>, r: &Request) -> Response {
     #[derive(Deserialize, Default)]
     #[serde(default)]
     struct Req {

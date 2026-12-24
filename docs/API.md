@@ -7,16 +7,51 @@ Base: `https://127.0.0.1:<port>/api/v1`. JSON in and out. Errors are a status co
 
 1. `GET /status`, `GET /capabilities`: is the engine up, what can it decrypt.
 2. `GET /events`: a server-sent event stream for progress and state.
-3. Sign in (below) if you want playback or the library.
+3. `GET /auth`, and sign in (below) if you want playback or the library.
 
 ## Signing in
 
-- `POST /drm/authenticate` `{"email","password"}` starts a sign-in. Never store or log these.
-- `GET /drm/status` shows the state; when it asks for a code, `POST /drm/challenge` `{"reply":"123456"}`.
-- `POST /drm/authenticate/cancel`, `POST /drm/logout`, `POST /drm/forget-device`.
+`GET /auth` returns `{step, busy, message, error, fixUrl, choice, wrongCodes, codeLength, email, remember, canRemember,
+available, pausedSeconds}`. The steps are drawn in [the guide](GUIDE.md#1-sign-in).
 
-A UI that already holds MusicKit JS tokens can hand them over instead:
-`POST /library/token` `{"musicUserToken","developerToken"}`. The developer token is otherwise fetched by the engine.
+| Route | Body |
+|---|---|
+| `POST /auth/sign-in` | `{"email","password","remember"}` |
+| `POST /auth/code` | `{"code"}` |
+| `POST /auth/resend`, `/auth/text-message`, `/auth/cancel`, `/auth/sign-out` | |
+| `POST /auth/choice` | `{"index"}` |
+
+The lower-level `/drm/*` routes are still there. A UI that already holds MusicKit JS tokens can hand them over instead:
+`POST /library/token` `{"musicUserToken","developerToken"}`.
+
+## Queue
+
+`GET /queue` returns `{items, index, current, assetId, length, shuffle, repeat, autoplay, crossfadeMs, station, output,
+sessionId, error}`. Every change answers the same way; `next` adds `atEnd`, `previous` adds `restart`.
+
+| Route | Body |
+|---|---|
+| `POST /queue` | `{items` or `source{kind,id}, startIndex, output, capabilities, storefront, shuffle, repeat, autoplay, crossfadeMs}` |
+| `DELETE /queue` | |
+| `POST /queue/add` | `{items` or `source, next}` |
+| `POST /queue/next` | `{ended}` |
+| `POST /queue/previous` | `{posMs}` (client output) |
+| `POST /queue/jump`, `/queue/move` | `{index}`, `{from,to}` |
+| `DELETE /queue/items/{index}` | |
+| `PUT /queue/mode` | `{shuffle, repeat, autoplay, crossfadeMs}` |
+| `POST /queue/progress` | `{posMs, playing}` (client output) |
+
+An item needs only `id` (`catalogId` wins for library songs); `kind`, `name`, `subtitle`, `album`, `durationMs` and
+`artwork` are what the desktop and scrobbling show.
+
+## Integrations
+
+| Route | Body |
+|---|---|
+| `GET /integrations` | |
+| `PUT /integrations` | `{"mediaKeys","notifications"}` |
+| `PUT /integrations/listenbrainz`, `DELETE` | `{"token"}` |
+| `POST /integrations/lastfm/start`, `/complete`, `DELETE /integrations/lastfm` | `{"token"}` for complete |
 
 ## Pages
 

@@ -17,7 +17,7 @@ cd musickit-sdk-rs
 MUSICKIT_UI_DIR=examples/web-ui cargo run --release -p musickit-server -- --api 20025
 ```
 
-Open <https://127.0.0.1:20025/ui/>, accept the self-signed certificate once, and search. Browsing and search work
+Open <https://127.0.0.1:20025/ui/>, accept the self-signed certificate once, and browse. Browsing and search work
 without signing in; playback and your library need a sign-in (see [docs/API.md](docs/API.md)).
 
 `MUSICKIT_UI_DIR` can be any folder of static files: put your own UI there and it is same-origin with the API.
@@ -26,14 +26,17 @@ without signing in; playback and your library need a sign-in (see [docs/API.md](
 
 | Area | Endpoints |
 |---|---|
+| Sign-in as a ready state machine (2FA, dialogs, remember me) | `/api/v1/auth/*` |
 | Ready-made pages (home, new, radio, charts, search, album, artist, playlist, library, history) | `/api/v1/pages/*` |
-| Account actions (favourite, suggest less, delete, playlists, station queue) | `/api/v1/account/*` |
-| Playback: AAC, ALAC up to hi-res, Atmos, music videos, live radio | `/api/v1/playback`, `/api/v1/radio/play` |
-| Playing on the engine's own sound card (bit-perfect, gapless, crossfade) | `/api/v1/vlc/*`, `/api/v1/audio/output` |
-| Sign-in with 2FA | `/api/v1/drm/*` |
-| Lyrics, artwork, metadata | `/api/v1/lyrics/{id}` and friends |
-| Export to files, cache control, headphone EQ, spatial audio | `/api/v1/export`, `/cache`, `/eq`, `/spatial` |
+| Play queue: next, previous, shuffle, repeat, stations, autoplay, gapless | `/api/v1/queue/*` |
+| The engine's own ALAC/AAC player, with progress events | `/api/v1/vlc/*`, `/api/v1/audio/output` |
+| Streams for your own player: AAC, ALAC, Atmos, music videos, live radio | `/api/v1/playback`, `/api/v1/radio/play` |
+| Media keys, notifications, Last.fm and ListenBrainz | `/api/v1/integrations/*` |
+| Account actions (favourite, suggest less, delete, playlists) | `/api/v1/account/*` |
+| Lyrics, artwork, export, cache, headphone EQ, spatial audio | `/api/v1/lyrics`, `/export`, `/cache`, `/eq`, `/spatial` |
 | Progress and state as server-sent events | `/api/v1/events` |
+
+**[The guide](docs/GUIDE.md)** walks through building a frontend, with diagrams.
 
 The pages return `{title, sections: [{title, kind, items: [{id, kind, name, subtitle, artwork}]}]}`, so one renderer
 draws every screen.
@@ -73,6 +76,8 @@ server.stop();
 | Variable | Effect |
 |---|---|
 | `MUSICKIT_UI_DIR` | Serve this folder at `/ui/` |
+| `MUSICKIT_APP_NAME` | The name shown in media controls and notifications |
+| `MUSICKIT_LASTFM_KEY`, `MUSICKIT_LASTFM_SECRET` | Your Last.fm application, for scrobbling |
 | `MUSICKIT_ALLOW_LOCAL_ORIGINS=1` | Let a UI on another loopback port (a dev server) call the API |
 | `MUSICKIT_API_TOKEN` | Require this token on requests |
 | `MUSICKIT_AUTOEQ_WARM=0` | Do not download headphone presets in the background |
@@ -86,13 +91,15 @@ network.
 
 ## How well it is tested
 
-`cargo test --workspace` runs offline against fakes. Signed-in behaviour (sign-in, lossless, Atmos, radio, account
-actions) has been used through the Adam clients on Linux, but not re-verified in this extracted repository. The
-detail-page and account endpoints are new here and have not been run against Apple. Windows is untested.
+`cargo test --workspace` runs offline against fakes. Tried live on Linux: the signed-out pages, the queue with client
+output, and media keys on a private D-Bus session. **Not tried live from this repository:** signing in, the queue with
+engine output, stations, account actions, scrobbling, notifications, and the example UI in a browser. Sign-in and
+lossless playback are the same code the Adam clients use. Windows is untested.
 
 ## Docs
 
-- [docs/API.md](docs/API.md): every endpoint and how a UI uses them.
+- [docs/GUIDE.md](docs/GUIDE.md): building a frontend, step by step, with diagrams.
+- [docs/API.md](docs/API.md): every endpoint.
 - [docs/FINDINGS.md](docs/FINDINGS.md): how Apple Music behaves, learned while building a native client.
 - [docs/reference/](docs/reference/): file formats, the FFI surface, Widevine notes (written during the port).
 

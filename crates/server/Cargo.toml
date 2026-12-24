@@ -71,3 +71,6 @@ x509-parser = { version = "0.17", features = ["verify"] }
 
 [target."cfg(unix)".dependencies]
 pprof = { version = "0.15", default-features = false, features = ["flamegraph"] }
+
+[target.'cfg(target_os = "linux")'.dependencies.zbus]
+version = "5"

@@ -176,6 +176,24 @@ impl EventBus {
         });
     }
 
+    /// Sends an event to whoever is listening now, without keeping it for a replay: progress several times a second would
+    /// push everything else out of the ring. It carries the last id issued, so `Last-Event-ID` still means what it did.
+    pub fn emit_live<T: serde::Serialize>(&self, kind: &str, data: &T) {
+        let data = musickit_core::gojson::marshal(data)
+            .map_or_else(|_| "null".to_owned(), |b| String::from_utf8_lossy(&b).into_owned());
+        let generation = self.epoch.current().generation;
+        let mut g = self.lock();
+        let ev = SseEvent {
+            id: g.seq,
+            kind: kind.to_owned(),
+            data,
+            generation,
+        };
+        // A slow listener misses progress rather than being dropped.
+        g.clients
+            .retain(|_, tx| !matches!(tx.try_send(ev.clone()), Err(TrySendError::Disconnected(_))));
+    }
+
     /// `ringBounds`: the IDs of the oldest and newest events in the ring, both 0 when it is empty.
     pub fn ring_bounds(&self) -> (i64, i64) {
         let g = self.lock();

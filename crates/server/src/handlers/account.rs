@@ -234,7 +234,7 @@ fn profile(e: &Engine, _r: &Request) -> Response {
 }
 
 /// The next songs of a station. Apple answers differently every time: ask again before the queue runs out.
-fn station_next(e: &Engine, r: &Request) -> Response {
+pub(crate) fn station_next(e: &Engine, r: &Request) -> Response {
     let id = r.param("id");
     if !CATALOG_ID_RE.is_match(id) {
         return Response::error(400, "invalid station id");

@@ -1,78 +1,217 @@
 <!doctype html>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>musickit-sdk-rs example</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>musickit example UI</title>
 <style>
-  body { font: 15px/1.5 system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; color-scheme: light dark }
-  input { width: 100%; padding: .5rem; font: inherit; box-sizing: border-box }
-  ul { list-style: none; padding: 0 }
-  li button { all: unset; cursor: pointer; display: block; width: 100%; padding: .4rem 0; border-bottom: 1px solid #8884 }
-  li button:focus-visible { outline: 2px solid #fc3c44 }
-  small { opacity: .7 }
-  audio { width: 100%; position: sticky; bottom: 0 }
+  body { margin: 0; font: 14px system-ui, sans-serif; background: #111; color: #eee; }
+  header, footer { position: sticky; display: flex; gap: 8px; align-items: center; padding: 10px 16px; background: #1c1c1e; }
+  header { top: 0; } footer { bottom: 0; flex-wrap: wrap; }
+  main { padding: 0 16px; min-height: 70vh; }
+  input, button, select { font: inherit; padding: 6px 10px; border: 1px solid #444; border-radius: 6px; background: #222; color: inherit; }
+  button.primary { background: #fc3c44; border-color: #fc3c44; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+  .card { cursor: pointer; } .card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
+  .card small, #now small { color: #999; display: block; }
+  dialog { background: #1c1c1e; color: inherit; border: 1px solid #444; border-radius: 12px; min-width: 300px; }
+  dialog form > * { display: block; margin: 8px 0; width: 100%; box-sizing: border-box; }
+  .error { color: #ff6b70; }
 </style>
-<h1>Search</h1>
-<form id="f"><input id="q" placeholder="Songs, albums, artists" autofocus></form>
-<p id="msg"></p>
-<div id="out"></div>
-<audio id="player" controls></audio>
+
+<header>
+  <button id="home">New</button>
+  <input id="term" placeholder="Search Apple Music">
+  <span style="flex:1"></span>
+  <button id="account">Sign in</button>
+</header>
+<main id="page"></main>
+<footer>
+  <div id="now" style="min-width:220px"><b>Nothing playing</b></div>
+  <button id="prev">⏮</button><button id="toggle">⏯</button><button id="next">⏭</button>
+  <input id="seek" type="range" value="0" max="0" style="flex:1">
+  <button id="shuffle">Shuffle: off</button><button id="repeat">Repeat: off</button>
+  <select id="output" title="Who plays the audio"><option value="client">This browser (AAC)</option><option value="engine">Engine (lossless)</option></select>
+  <audio id="audio"></audio>
+</footer>
+
+<dialog id="signin"><form id="signinForm" method="dialog"></form></dialog>
+
 <script>
-const $ = (id) => document.getElementById(id);
+const $ = id => document.getElementById(id)
+const audio = $('audio')
 
-async function api(path, options) {
-  const r = await fetch("/api/v1/" + path, options);
-  const body = await r.text();
-  if (!r.ok) throw new Error(`${r.status}: ${body}`);
-  return body ? JSON.parse(body) : null;
+// Every call to the engine goes through here. Errors come back as plain text.
+async function api(method, path, body) {
+  const r = await fetch('/api/v1' + path, { method, body: body && JSON.stringify(body) })
+  const text = await r.text()
+  if (!r.ok) throw new Error(text.trim() || r.status)
+  return text ? JSON.parse(text) : null
 }
+const fail = e => { $('now').innerHTML = ''; $('now').append(Object.assign(document.createElement('div'), { className: 'error', textContent: e.message })) }
+const art = (a, size = 300) => a ? a.url.replace('{w}', size).replace('{h}', size).replace('{f}', 'jpg') : ''
 
-async function open(item) {
-  const id = encodeURIComponent(item.id);
-  if (item.kind.endsWith("songs")) return play(item);
-  const kind = item.kind.replace("library-", "").replace(/s$/, "");
-  if (!["album", "artist", "playlist"].includes(kind)) return;
-  render(await api(`pages/${kind}/${id}`));
-}
-
-async function play(item) {
-  // Playback needs a signed-in listener: POST /api/v1/drm/authenticate first (see docs/API.md).
-  const session = await api("playback", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ assetId: item.id }),
-  });
-  $("player").src = `/api/v1/playback/${session.sessionId}/audio`;
-  $("player").play();
-  $("msg").textContent = "Playing " + item.name;
-}
-
-function render(page) {
-  $("msg").textContent = "";
-  $("out").replaceChildren(...page.sections.map((section) => {
-    const box = document.createElement("section");
-    const h = document.createElement("h2");
-    h.textContent = section.title ?? page.title;
-    const list = document.createElement("ul");
-    for (const item of section.items) {
-      const button = document.createElement("button");
-      const small = document.createElement("small");
-      small.textContent = [item.kind, item.subtitle].filter(Boolean).join(" · ");
-      button.append(item.name + " ", small);
-      button.onclick = () => open(item).catch(show);
-      const li = document.createElement("li");
-      li.append(button);
-      list.append(li);
+// ── Pages ────────────────────────────────────────────────────────────────────────────────────────
+// Every screen is {title, sections: [{title, items}]}, so one renderer draws them all.
+async function open(path) {
+  try {
+    const page = await api('GET', path)
+    $('page').replaceChildren(el('h1', page.title))
+    for (const section of page.sections) {
+      if (section.title) $('page').append(el('h2', section.title))
+      const grid = el('div'); grid.className = 'grid'
+      section.items.forEach((item, i) => grid.append(card(item, section.items, i)))
+      $('page').append(grid)
     }
-    box.append(h, list);
-    return box;
-  }));
+  } catch (e) { fail(e) }
+}
+const el = (tag, text) => Object.assign(document.createElement(tag), text == null ? {} : { textContent: text })
+
+function card(item, siblings, index) {
+  const c = el('div'); c.className = 'card'
+  const img = el('img'); img.src = art(item.artwork); img.loading = 'lazy'
+  c.append(img, el('div', item.name), el('small', item.subtitle || ''))
+  c.onclick = () => {
+    const kind = item.kind.replace('library-', '')
+    if (kind === 'songs') play({ items: siblings, startIndex: index })
+    else if (kind === 'albums') open('/pages/album/' + item.id)
+    else if (kind === 'artists') open('/pages/artist/' + item.id)
+    else if (kind === 'playlists') open('/pages/playlist/' + item.id)
+    else if (kind === 'stations') play({ source: { kind: 'station', id: item.id } })
+  }
+  return c
+}
+$('home').onclick = () => open('/pages/new')
+$('term').onkeydown = e => e.key === 'Enter' && open('/pages/search?term=' + encodeURIComponent($('term').value))
+
+// ── Queue and playback ───────────────────────────────────────────────────────────────────────────
+// The engine owns the queue. With output "client" this page plays the current entry itself and
+// reports back; with output "engine" the engine plays and this page only shows progress.
+let queue = { output: 'client' }, loaded = null, session = null
+
+async function play(what) {
+  try { apply(await api('POST', '/queue', { ...what, output: $('output').value })) } catch (e) { fail(e) }
 }
 
-const show = (err) => ($("msg").textContent = err.message);
+async function apply(q, restart) {
+  queue = q
+  const item = q.current
+  $('shuffle').textContent = 'Shuffle: ' + (q.shuffle ? 'on' : 'off')
+  $('repeat').textContent = 'Repeat: ' + q.repeat
+  $('now').replaceChildren(el('b', item ? item.name : 'Nothing playing'), el('small', q.error || item?.subtitle || ''))
+  if (q.output !== 'client') return stopLocal()
+  const key = item ? q.index + ':' + q.assetId : null
+  if (key === loaded && !restart) return
+  stopLocal(); loaded = key
+  if (!item) return
+  try {
+    const s = await api('POST', '/playback', { assetId: q.assetId })
+    if (loaded !== key) return api('DELETE', '/playback/' + s.sessionId)
+    session = s.sessionId
+    audio.src = `/api/v1/playback/${session}/audio`
+    await audio.play()
+  } catch (e) { fail(e) }
+}
 
-$("f").onsubmit = (event) => {
-  event.preventDefault();
-  const term = $("q").value.trim();
-  if (term) api("pages/search?term=" + encodeURIComponent(term)).then(render, show);
-};
+function stopLocal() {
+  audio.removeAttribute('src'); audio.load()
+  if (session) api('DELETE', '/playback/' + session).catch(() => {})
+  session = loaded = null
+}
+
+const report = () => queue.output === 'client' && session &&
+  api('POST', '/queue/progress', { posMs: Math.round(audio.currentTime * 1000), playing: !audio.paused }).catch(() => {})
+audio.onplay = audio.onpause = audio.onseeked = report
+audio.ontimeupdate = () => { $('seek').max = audio.duration * 1000 || 0; $('seek').value = audio.currentTime * 1000 }
+audio.onended = async () => { const q = await api('POST', '/queue/next', { ended: true }); if (!q.atEnd) apply(q, true) }
+
+const next = async () => apply(await api('POST', '/queue/next'))
+const prev = async () => {
+  const q = await api('POST', '/queue/previous', { posMs: Math.round(audio.currentTime * 1000) })
+  if (q.restart && q.output === 'client') audio.currentTime = 0; else apply(q)
+}
+let enginePlaying = false
+const toggle = () => queue.output === 'engine'
+  ? api('POST', enginePlaying ? '/vlc/pause' : '/vlc/resume')
+  : audio.paused ? audio.play() : audio.pause()
+$('next').onclick = next
+$('prev').onclick = prev
+$('toggle').onclick = toggle
+$('seek').onchange = () => queue.output === 'engine'
+  ? api('POST', '/vlc/seek', { posMs: +$('seek').value, sessionId: queue.sessionId })
+  : (audio.currentTime = $('seek').value / 1000)
+$('shuffle').onclick = async () => apply(await api('PUT', '/queue/mode', { shuffle: !queue.shuffle }))
+$('repeat').onclick = async () => apply(await api('PUT', '/queue/mode', { repeat: { off: 'all', all: 'one', one: 'off' }[queue.repeat || 'off'] }))
+
+// ── Events ───────────────────────────────────────────────────────────────────────────────────────
+const events = new EventSource('/api/v1/events')
+const on = (name, f) => events.addEventListener(name, e => f(JSON.parse(e.data).payload))
+on('queue.changed', async () => { if (queue.output === 'engine') apply(await api('GET', '/queue')) })
+on('player.progress', p => {
+  if (!p) return
+  enginePlaying = p.playing
+  $('seek').max = p.lengthMs; $('seek').value = p.posMs
+})
+on('auth.changed', drawAuth)
+on('remote.command', ({ command, value }) => {   // media keys, when this page is the player
+  if (command === 'play') audio.play()
+  else if (command === 'pause' || command === 'stop') audio.pause()
+  else if (command === 'playPause') toggle()
+  else if (command === 'seek') audio.currentTime = value / 1000
+  else if (command === 'next' || command === 'previous') api('GET', '/queue').then(q => apply(q, true))
+})
+
+// ── Sign-in ──────────────────────────────────────────────────────────────────────────────────────
+// The engine says which step to show. This only draws it.
+let auth = { step: 'signedOut' }
+
+async function send(path, body) {
+  try { drawAuth(await api('POST', '/auth/' + path, body)) }
+  catch (e) { drawAuth({ ...auth, message: e.message, error: true }) }
+}
+
+function drawAuth(a) {
+  const same = a.step === auth.step && a.wrongCodes === auth.wrongCodes && a.step === 'signedOut'
+  const typed = same ? [...$('signinForm').querySelectorAll('input')].map(i => i.value) : []
+  auth = a
+  $('account').textContent = a.step === 'signedIn' ? 'Sign out' : 'Sign in'
+  if (a.step === 'signedIn') return $('signin').close()
+  const form = $('signinForm'); form.replaceChildren()
+  const input = (name, type, value = '') => Object.assign(el('input'), { name, type, value, placeholder: name })
+  const button = (label, click, primary) => Object.assign(el('button', label), {
+    type: 'button', onclick: click, className: primary ? 'primary' : '', disabled: a.busy && label !== 'Cancel' })
+  if (a.message) form.append(Object.assign(el('div', a.message), { className: a.error ? 'error' : '' }))
+  if (a.fixUrl) form.append(Object.assign(el('a', 'Fix this on apple.com'), { href: a.fixUrl, target: '_blank' }))
+  if (a.available === false) form.append(el('div', 'Sign-in needs the drm library: see the README.'))
+  if (a.step === 'signedOut') {
+    form.append(input('Apple Account', 'email', typed[0] ?? a.email), input('Password', 'password', typed[1]))
+    if (a.canRemember) {
+      const label = el('label', ' Remember me')
+      label.prepend(Object.assign(el('input'), { type: 'checkbox', checked: a.remember, id: 'remember' }))
+      form.append(label)
+    }
+    form.append(button('Sign in', () => send('sign-in', {
+      email: form.elements['Apple Account'].value, password: form.elements.Password.value,
+      remember: !!$('remember')?.checked }), true))
+  } else if (a.step === 'code') {
+    const code = input('Six-digit code', 'text'); code.inputMode = 'numeric'; code.maxLength = a.codeLength
+    code.oninput = () => code.value.length === a.codeLength && send('code', { code: code.value })
+    form.append(el('div', 'Enter the code shown on your other devices.'), code,
+      button('Resend code', () => send('resend')), button('Text me instead', () => send('text-message')))
+  } else if (a.step === 'choice') {
+    form.append(el('b', a.choice.title), el('div', a.choice.description),
+      ...a.choice.buttons.map((label, index) => button(label, () => send('choice', { index }))))
+  } else {
+    form.append(el('div', a.step === 'approve' ? 'Approve the sign-in on your other device.' : 'Signing in…'))
+  }
+  form.append(button('Cancel', () => { send('cancel'); $('signin').close() }))
+}
+
+$('account').onclick = async () => {
+  if (auth.step === 'signedIn') return send('sign-out')
+  drawAuth(await api('GET', '/auth'))
+  $('signin').showModal()
+}
+
+api('GET', '/auth').then(drawAuth)
+api('GET', '/queue').then(q => q.length && q.output === 'engine' && apply(q))
+open('/pages/new')
 </script>
